@@ -17,6 +17,8 @@
 
 `no-dragon-speak` 是一个给 Codex 用的中文对话技能。文件导出来了，就把链接放在前面。没导出来，就说卡在哪儿。至于我这个问题问得有多好，咱们改天再聊。
 
+你可以修改、商用和再发布这个技能。[MIT 许可只覆盖技能目录](#许可范围)，不含小龙娘插画、盲测和报告。
+
 ## 一句话安装
 
 把这句复制给 Codex。
@@ -84,7 +86,7 @@ $no-dragon-speak 说人话，为什么拍夜景时，路灯总像长了刺？
 
 试着发一句「哈哈哈，帮我写份正式的停水通知」。通知照样得写清楚哪天、几点、哪几栋楼停水。没给时间，它该问你，不能替物业拍板。
 
-技能目录只有 [SKILL.md](skills/no-dragon-speak/SKILL.md) 和 [Codex 界面描述](skills/no-dragon-speak/agents/openai.yaml)。它只管对话，不能替模型做测试，也不能保证模型每次都答对。盲测和插画放在 `docs` 里，安装技能时用不到。
+技能目录里有 [SKILL.md](skills/no-dragon-speak/SKILL.md)、[Codex 界面描述](skills/no-dragon-speak/agents/openai.yaml) 和 [许可证](skills/no-dragon-speak/LICENSE)。它只管对话，不能替模型做测试，也不能保证模型每次都答对。盲测和插画放在 `docs` 里，安装技能时用不到。
 
 <details>
 <summary><strong>手动安装、排查和卸载</strong></summary>
@@ -103,3 +105,9 @@ $no-dragon-speak 说人话，为什么拍夜景时，路灯总像长了刺？
 ## 我来改一句
 
 登录 GitHub，点 [编辑技能正文](https://github.com/gouzi77/no-dragon-speak/edit/main/skills/no-dragon-speak/SKILL.md)。按提示在自己的副本里修改，提交后发起 Pull Request。写个虚构的例子，说说改前和改后会怎么答。维护者看过后再决定是否合并。
+
+## 许可范围
+
+仅 [`skills/no-dragon-speak/`](skills/no-dragon-speak/) 目录下的技能采用 [MIT 许可证](skills/no-dragon-speak/LICENSE)。你可以使用、修改、商用和再发布。复制或分发技能的全部或实质性部分时，请保留原版权声明和许可声明。最简单的做法是把目录里的 `LICENSE` 一起带上。
+
+仓库中该目录以外的内容均不在上述 MIT 许可范围内，包括小龙娘的形象与插画、封面、盲测页面与题库、报告、测试和本页说明。如需另行使用，请联系相应权利人。
