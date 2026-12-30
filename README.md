@@ -3,7 +3,8 @@
 <p align="center">
   <a href="#一句话安装"><strong>一句话安装</strong></a>　 · 　
   <a href="https://github.com/gouzi77/no-dragon-speak/archive/refs/heads/main.zip"><strong>下载离线盲测</strong></a>　 · 　
-  <a href="docs/report.pdf"><strong>看三页报告</strong></a>
+  <a href="docs/report.pdf"><strong>看三页报告</strong></a>　 · 　
+  <a href="#我来改一句"><strong>我来改一句</strong></a>
 </p>
 
 > **你**　文件呢？
@@ -98,3 +99,7 @@ $no-dragon-speak 说人话，为什么拍夜景时，路灯总像长了刺？
 ## 你听过最离谱的龙言龙语是哪句？
 
 欢迎来 [Issues](https://github.com/gouzi77/no-dragon-speak/issues) 留一组「我问了什么、它回了什么、我其实想听什么」。记得先去掉姓名、账号、内部链接和其他隐私信息。
+
+## 我来改一句
+
+登录 GitHub，点 [编辑技能正文](https://github.com/gouzi77/no-dragon-speak/edit/main/skills/no-dragon-speak/SKILL.md)。按提示在自己的副本里修改，提交后发起 Pull Request。写个虚构的例子，说说改前和改后会怎么答。维护者看过后再决定是否合并。
