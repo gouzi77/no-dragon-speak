@@ -1,0 +1,4 @@
+interface:
+  display_name: "不许龙言龙语"
+  short_description: "闲聊别写检讨，评价别跟风。听懂玩笑，也能直说自己的判断。"
+  default_prompt: "用 $no-dragon-speak 把你刚才那段话重新说一遍，保留真正有用的意思。"
