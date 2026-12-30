@@ -6,6 +6,46 @@ const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright-core');
 const url = pathToFileURL(path.resolve(__dirname, '../docs/index.html')).href;
 
+async function followPrompts(page, touch) {
+  for (const turn of [1, 2]) {
+    const next = page.locator('#advance');
+    await next.scrollIntoViewIfNeeded();
+    if (touch) await next.tap();
+    else await next.press('Enter');
+    await page.evaluate(() => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok))));
+    const visible = await page.evaluate(() => {
+      const title = document.querySelector('#reading h2');
+      const rect = title.getBoundingClientRect();
+      const edge = document.querySelector('#controls').getBoundingClientRect().bottom;
+      return { focused: title === document.activeElement, top: rect.top, bottom: rect.bottom, edge, height: innerHeight };
+    });
+    assert.equal(await page.locator('[data-turn="' + turn + '"]').getAttribute('aria-pressed'), 'true');
+    assert.ok(visible.focused && visible.top >= visible.edge - 1 && visible.bottom <= visible.height,
+      'Prompt out of view on turn ' + (turn + 1) + ': ' + JSON.stringify(visible));
+  }
+}
+
+async function checkIndividualOrder(browser) {
+  const page = await browser.newPage({offline: true, reducedMotion: 'reduce'});
+  // Fixed draws make a hidden seven-per-side quota observable in the displayed totals.
+  await page.addInitScript(() => { Math.random = () => 0.97; });
+  await page.goto(url);
+  await page.locator('[data-mode="1"]').click();
+  for (let i = 0; i < 14; i++) {
+    await page.locator('#early').click();
+    await page.locator('[data-bit="1"]').click();
+    await page.locator('#reveal').click();
+    if (i < 13) await page.locator('#reveal').click();
+  }
+  await page.locator('#stats').click();
+  const [a,b,ties] = (await page.locator('.stat b').allTextContents()).map(x => parseInt(x, 10));
+  assert.equal(a+b,14);
+  assert.equal(ties,0);
+  assert.notEqual(a,b,'Individual reveal must allow an unbalanced draw');
+  await page.close();
+  console.log('PASS individual draw', a, b);
+}
+
 async function check(browser, width) {
   const touch = width < 760;
   const page = await browser.newPage({
@@ -35,6 +75,17 @@ async function check(browser, width) {
     await click('#close');
   };
   await page.goto(url);
+  await followPrompts(page, touch);
+  const seen = await q('.answer .copy').allTextContents();
+  await click('[data-batch="1"]');
+  assert.ok(await q('#modal').isVisible(), 'Changing order mid-read needs confirmation');
+  await click('#keepOrder');
+  assert.deepEqual(await q('.answer .copy').allTextContents(), seen);
+  assert.equal(await q('[data-turn="2"]').getAttribute('aria-pressed'), 'true');
+  await click('[data-batch="1"]'); await click('#changeOrder');
+  assert.equal(await q('[data-turn="0"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await q('[data-batch="1"]').getAttribute('aria-pressed'), 'true');
+  await page.reload();
   await click('#prefs'); await click('#original'); await click('#ready');
   assert.ok(await q('[data-batch="1"]').isDisabled());
   await click('#prefs'); await click('#original'); await click('#ready');
@@ -106,6 +157,7 @@ async function check(browser, width) {
 (async () => {
   const browser = await chromium.launch({ headless: true });
   try {
+    await checkIndividualOrder(browser);
     for (const width of [1280,390,320]) await check(browser, width);
   } finally {
     await browser.close();

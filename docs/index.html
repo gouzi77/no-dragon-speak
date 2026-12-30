@@ -987,18 +987,27 @@ const icon=(s,cl='')=>'<svg aria-hidden="true" class="ic '+cl+'"><use href="#'+s
 const pad=i=>String(i).padStart(2,'0');
 const cap=i=>'ABC'[i];
 const modeButtons=all('[data-mode]'), turnButtons=all('[data-turn]');
-const ui={mode:0,raw:false,orig:false,size:1,seenReport:false,batch:false};
+const ui={mode:0,raw:false,orig:false,size:1,seenReport:false,batch:false,browsed:false};
 let current, group, turns;
 const state=data?data.map((deck,i)=>({index:0,rows:deck.map(card=>({card,ends:[0,0,0],turned:0,pick:0,locked:false,shown:false,order:[]}))})):[];
-// Balance display positions within each deck. The stored transcripts and the analysis use their original keys.
+// Only balance a sealed deck. In individual mode, a position quota would give away the last answer.
 function orderDecks(){
+  ui.browsed=false;
   function randomize(arr){for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}return arr}
   state.forEach(({rows},m)=>{
+    for(const row of rows){row.ends=[0,0,0];row.turned=0}
+    if(!ui.batch){
+      for(const row of rows){
+        row.order=[...row.card.answers];
+        if(!ui.orig)randomize(row.order);
+      }
+      return;
+    }
     const orders=m===0?[[0,1,2],[1,2,0],[2,0,1],[0,2,1],[1,0,2],[2,1,0],[0,1,2],[2,0,1]]:Array.from({length:14},(_,i)=>i%2?[2,1]:[1,2]);
     const map=randomize(m?[1,2]:[0,1,2]);
     randomize(orders);
     rows.forEach((v,i)=>{
-      v.ends=[0,0,0];v.order=ui.orig?[...v.card.answers]:orders[i].map(n=>v.card.answers.find(x=>idOf(x)===map[m?n-1:n]));
+      v.order=orders[i].map(n=>v.card.answers.find(x=>idOf(x)===map[m?n-1:n]));
     });
   });
 }
@@ -1022,9 +1031,15 @@ function updateMode(){
   $('modeNote').textContent=note;
 }
 all('[data-batch]').forEach(b=>b.onclick=()=>{
-  if(hasPicks()||ui.seenReport||ui.orig)return;
-  ui.batch=Boolean(+b.dataset.batch);
-  paint();
+  if(hasPicks()||ui.seenReport||ui.orig||ui.batch===Boolean(+b.dataset.batch))return;
+  const change=()=>{
+    ui.batch=Boolean(+b.dataset.batch);
+    orderDecks();paint();
+  };
+  if(!ui.browsed){change();return}
+  panel('切换后，回答顺序会变','<p class="hint">两栏都会重新排，读过的组会回到第一轮。请重新认一下 A、B 的内容再投票。</p><div class="switch"><button id="keepOrder" class="outline">保持原样</button><button id="changeOrder" class="primary">切换并重读</button></div>');
+  $('keepOrder').onclick=hideDialog;
+  $('changeOrder').onclick=()=>{hideDialog();change();focusReading()};
 });
 function make(el,tag,cls,txt){
   const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;el.append(n);return n;
@@ -1054,7 +1069,9 @@ function focusReading(){
   const prompt=$('reading').querySelector('h2');
   if(!prompt)return;
 
-  const y=$('controls').getBoundingClientRect().top+scrollY;
+  const controls=$('controls');
+  const inset=getComputedStyle(controls).position==='sticky'?controls.offsetHeight:0;
+  const y=$('reading').getBoundingClientRect().top+scrollY-inset;
   if(scrollY>4||innerWidth<=760)window.scrollTo(0,Math.max(0,y-1));
   prompt.focus({preventScroll:true});
 }
@@ -1085,12 +1102,13 @@ function mode(n,focus=true){
 const locked=()=>current.rows.filter(v=>v.locked).length;
 function openIndex(idx){
   if(!current.rows[idx])return;
+  ui.browsed=true;
   if(!ui.batch)current.rows[current.index].shown=false;
   current.index=idx;
   paint();resetTop();$('live').textContent='第'+(idx+1)+'组 '+topics[ui.mode][idx];
 }
 function setTurn(t){
-  group.turned=t;paint();focusReading()
+  ui.browsed=true;group.turned=t;paint();focusReading()
 }
 function paint(){
   const idx=current.index,len=current.rows.length;
@@ -1249,7 +1267,7 @@ $('stats').onclick=showStats;
 function setSize(){document.body.dataset.size=ui.size}
 $('prefs').onclick=()=>{
  const pending=hasPicks()||ui.batch;
- const orderHint=ui.batch?'整轮揭晓时固定使用均衡排列。':'各版本默认均衡排列。有选票时不能切换顺序或揭晓方式。';
+ const orderHint=ui.batch?'整轮揭晓时固定使用均衡排列。':'默认每组单独打乱。换序会回到第一轮，投票后不能换序。';
  panel('阅读设置','<p class="prefname">正文字号</p><div class="sizes">'+['标准','大字','特大'].map((s,i)=>'<button data-sizepick="'+(i+1)+'" aria-pressed="'+(i+1===ui.size)+'">'+s+'</button>').join('')+'</div>'+(ui.mode===2?'':'<label><input type="checkbox" id="raw" '+(ui.raw?'checked':'')+'>显示原文格式标记</label><label><input type="checkbox" id="original" '+(pending?'disabled ':'')+(ui.orig?'checked':'')+'>沿用旧版的回答顺序</label><p class="hint">'+orderHint+'</p>')+'<button class="primary" id="ready">完成</button>');
  all('[data-sizepick]').forEach(b=>b.onclick=()=>{ui.size=+b.dataset.sizepick;setSize();all('[data-sizepick]').forEach(c=>c.setAttribute('aria-pressed',String(c===b)))});
  if($('raw'))$('raw').onchange=e=>{ui.raw=e.target.checked;paint()};
