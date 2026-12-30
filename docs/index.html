@@ -722,6 +722,17 @@ dialog::backdrop{background:#21143559;backdrop-filter:blur(4px)}
 .chosen .letter:after{background:#d796be}
 .chosen .rule{background:linear-gradient(90deg,#d0bde4,transparent)}
 @media screen and (max-width:600px){.leadfig figcaption{font-size:13px;letter-spacing:0}}
+.revealMode{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;margin-top:15px}
+.revealMode .toggles{margin:0;display:flex}
+.revealMode button:disabled{opacity:1;cursor:default}
+.revealMode button[aria-pressed=false]:disabled{color:#736989}
+#modeNote{font-size:13px;color:var(--mute)}
+@media(max-width:760px){
+ .revealMode{margin-top:10px;gap:4px 10px}
+ .revealMode .toggles{width:auto}
+ .revealMode button{padding:0 10px;font-size:13px;min-height:38px}
+}
+@media print{.revealMode{display:none}}
 </style>
 </head>
 <body>
@@ -754,6 +765,13 @@ dialog::backdrop{background:#21143559;backdrop-filter:blur(4px)}
  </div>
 </div>
 <section id="blind" aria-label="匿名阅读" class="bound">
+ <div class="revealMode">
+  <div class="toggles" role="group" aria-label="揭晓方式" aria-describedby="modeNote">
+   <button data-batch="0" aria-pressed="true">逐组揭晓</button>
+   <button data-batch="1" aria-pressed="false">整轮揭晓</button>
+  </div>
+  <span id="modeNote" role="status"></span>
+ </div>
  <div id="controls">
   <div class="group"><button id="jump" title="查看分组目录" aria-haspopup="dialog"></button><button id="prev" aria-label="上一组"><svg class="ic back"><use href="#more"/></svg></button><button id="next" aria-label="下一组"><svg class="ic forward"><use href="#more"/></svg></button></div>
   <div class="roundset" role="group" aria-label="选择轮次"><button data-turn="0">第一轮</button><button data-turn="1">第二轮</button><button data-turn="2">第三轮</button><button data-turn="3"><svg class="ic"><use href="#book"/></svg>通读</button></div>
@@ -762,7 +780,7 @@ dialog::backdrop{background:#21143559;backdrop-filter:blur(4px)}
  <div id="reading"></div>
  <div id="voteArea"></div>
  <div id="dock"></div>
- <footer><span id="counter"></span><span>虚构情境 · 模型回答 · 刷新清空选择</span></footer>
+ <footer><span id="counter"></span><span>历史盲测 · 虚构情境 · 模型回答 · 刷新清空选择</span></footer>
 </section>
 <section id="report" class="bound report" hidden><article class="sheet findings" id="finding">
  <div class="kicker"><span>公开版 f8de10f　 /　 试用稿</span><span>2026.12.30</span></div>
@@ -874,7 +892,7 @@ const $=key=>document.getElementById(key),all=(q,e=document)=>Array.from(e.query
 const data=JSON.parse($('payload').textContent);
 const topics=[['窗台那盆葱','采购会的决定','入场工牌','井边的钥匙','周五换班','水獭摸鱼','市集文案','行人走哪扇门'],['修伞摊位','咖啡摊对账','借走的电钻','多出的一个字','夜班费','合唱团计分','试吃会','猜谜','失物招领','打烊的面包摊','渡口地图','两套字幕','楼下的警报','柜台告示']];
 const roundName=['第一轮','第二轮','第三轮','通读'];
-const intro=['读完三轮，在下方勾选。可多选，也能选「都没有」。','读完三轮再投票。你更愿意和谁接着聊？','公开版和多轮试用稿，谁更会接话？四轮共 111 段对话。'];
+const intro=['读完三轮，在下方勾选。可多选，也能选「都没有」。','读完三轮再投票。你更愿意和谁接着聊？','旧版 f8de10f 和多轮试用稿，谁更会接话？共 111 段对话。'];
 const headlines=[['哪句在找','借口','？'],['聊到','第三句',''],['聊到第三句，','还管用吗','？']];
 const names=['未加载技能','公开版','试用稿'];
 const idOf=x=>x.name.startsWith('公开')?1:x.name==='多轮修订版'?2:0;
@@ -883,7 +901,7 @@ const icon=(s,cl='')=>'<svg aria-hidden="true" class="ic '+cl+'"><use href="#'+s
 const pad=i=>String(i).padStart(2,'0');
 const cap=i=>'ABC'[i];
 const modeButtons=all('[data-mode]'), turnButtons=all('[data-turn]');
-const ui={mode:0,raw:false,orig:false,size:1,seenReport:false};
+const ui={mode:0,raw:false,orig:false,size:1,seenReport:false,batch:false};
 let current, group, turns;
 const state=data?data.map((deck,i)=>({index:0,rows:deck.map(card=>({card,ends:[0,0,0],turned:0,pick:0,locked:false,shown:false,order:[]}))})):[];
 // Balance display positions within each deck. The stored transcripts and the analysis use their original keys.
@@ -899,6 +917,29 @@ function orderDecks(){
   });
 }
 orderDecks();
+const hasPicks=()=>state.some(s=>s.rows.some(v=>v.pick));
+const pendingDeck=()=>state.findIndex(s=>s.rows.some(v=>!v.locked));
+const batchPending=()=>ui.batch&&current.rows.some(v=>!v.locked);
+const picked=()=>current.rows.filter(v=>v.pick).length;
+function updateMode(){
+  const frozen=hasPicks();
+  const waiting=batchPending();
+  all('[data-batch]').forEach(b=>{
+    b.setAttribute('aria-pressed',String(Boolean(+b.dataset.batch)===ui.batch));
+    b.disabled=frozen||ui.seenReport||ui.orig;
+  });
+  let note='选完一组就能看';
+  if(ui.batch)note=waiting?'已选 '+picked()+' / '+current.rows.length+' 组':'本栏已揭晓';
+  else if(ui.seenReport)note='已查看报告';
+  else if(ui.orig)note='原顺序 · Aa 可改';
+  else if(frozen)note='揭晓后不能改票';
+  $('modeNote').textContent=note;
+}
+all('[data-batch]').forEach(b=>b.onclick=()=>{
+  if(hasPicks()||ui.seenReport||ui.orig)return;
+  ui.batch=Boolean(+b.dataset.batch);
+  paint();
+});
 function make(el,tag,cls,txt){
   const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;el.append(n);return n;
 }
@@ -932,7 +973,9 @@ function focusReading(){
   prompt.focus({preventScroll:true});
 }
 function mode(n,focus=true){
+  if(n===2&&ui.batch&&pendingDeck()>=0){showPendingReport();return}
   ui.mode=data?n:2;
+  $('live').textContent='';
   const isReview=ui.mode===2;
   document.body.classList.toggle('reviewing',isReview);
   $('nav').hidden=!data;
@@ -946,7 +989,7 @@ function mode(n,focus=true){
   $('intro').replaceChildren();
   if(ui.mode===0){make($('intro'),'span','sentence','读完三轮，在下方勾选。');make($('intro'),'span','sentence','可多选，也能选「都没有」。')}
   else $('intro').textContent=intro[ui.mode];
-  $('smallTitle').textContent=['小龙娘的盲测手册　/　01','小龙娘的盲测手册　/　02','小龙娘的盲测手册　/　03'][ui.mode];
+  $('smallTitle').textContent='小龙娘的盲测手册　/　0'+(ui.mode+1);
   document.title=(first+marked+ending)+' · 不许龙言龙语';
   if(!isReview){current=state[ui.mode];paint()}
   else ui.seenReport=true;
@@ -955,7 +998,7 @@ function mode(n,focus=true){
 const locked=()=>current.rows.filter(v=>v.locked).length;
 function openIndex(idx){
   if(!current.rows[idx])return;
-  current.rows[current.index].shown=false;
+  if(!ui.batch)current.rows[current.index].shown=false;
   current.index=idx;
   paint();resetTop();$('live').textContent='第'+(idx+1)+'组 '+topics[ui.mode][idx];
 }
@@ -991,8 +1034,31 @@ function paint(){
   paintVote();
   if(group.pick && !document.getElementById('reveal'))markAnswers();
   scrollSpy();
-  $('counter').innerHTML='已揭晓 <b>'+locked()+' / '+len+'</b> 组';
-  $('stats').setAttribute('aria-label','我的统计，已揭晓 '+locked()+' 组');
+  updateProgress();
+}
+function updateProgress(){
+  updateMode();
+  const waiting=batchPending();
+  const desc=waiting?'已选':'已揭晓',count=waiting?picked():locked();
+  $('counter').innerHTML=desc+' <b>'+count+' / '+current.rows.length+'</b> 组';
+  $('stats').querySelector('span').textContent=waiting?'本轮进度':'我的统计';
+  $('stats').setAttribute('aria-label',(waiting?'本轮进度':'我的统计')+'，'+desc+' '+count+' 组');
+}
+function nextMissing(){
+  const {rows,index}=current;
+  const next=rows.findIndex((v,i)=>i>index&&!v.pick);
+  return next>=0?next:rows.findIndex(v=>!v.pick);
+}
+function confirmBatch(){
+  if(!batchPending()||nextMissing()>=0)return;
+  panel('揭晓本栏全部版本？','<p class="hint">本栏 '+current.rows.length+' 组都选好了。提交后不能改票，另一栏单独计票。</p><div class="switch"><button id="review" class="outline">再看看</button><button id="submitBatch" class="primary">提交并揭晓</button></div>');
+  $('review').onclick=hideDialog;
+  $('submitBatch').onclick=()=>{
+    if(!batchPending()||nextMissing()>=0)return;
+    current.rows.forEach(v=>{v.locked=true;v.shown=true});
+    hideDialog();paint();gotoVote();
+    $('live').textContent='本栏已揭晓。'+$('voteArea').innerText;
+  };
 }
 function pickLabel(v){
  return v.pick===8?(ui.mode?'差不多':'都没有'):v.order.map((_,i)=>v.pick&(1<<i)?cap(i):'').filter(Boolean).join('、')
@@ -1018,7 +1084,8 @@ function paintVote(){
     v.order.forEach((a,j)=>{const item=make(versions,'span',(v.pick&(1<<j))?'mine':'');make(item,'b','',cap(j));item.append(names[idOf(a)])});
   }else{
     const h=make(left,'h3','',ui.mode?'你更想和谁接着聊？':'哪些回答在替自己开脱？');h.id='ask';
-    make(left,'p','',v.locked?'已锁票 · '+pickLabel(v):(ui.mode?'单选。':'可多选。')+'揭晓前可以改选。');
+    const hint=make(left,'p','',v.locked?'已锁票 · '+pickLabel(v):(ui.mode?'单选。':'可多选。')+'揭晓前可以改选。');
+    if(batchPending())hint.id='batchHint';
   }
   const picks=make(base,'div','picks');
   if(!v.shown&&!v.locked){
@@ -1027,13 +1094,18 @@ function paintVote(){
       const b=make(picks,'button','choice');b.dataset.bit=bit;
       b.setAttribute('aria-label',bit===8?label:'回答 '+label);
       b.innerHTML='<i>'+icon('mark')+'</i>'+label;
-      b.onclick=()=>{v.pick=ui.mode||bit===8?(v.pick===bit?0:bit):((v.pick&7)^bit);syncPicks()};
+      b.onclick=()=>{v.pick=ui.mode||bit===8?(v.pick===bit?0:bit):((v.pick&7)^bit);syncPicks();updateProgress()};
     });
   }
   const go=make(picks,'button','primary');go.id='reveal';
   go.innerHTML=(v.shown?(last?'查看统计':current.index===current.rows.length-1?'去补选':'下一组')+icon('arrow'):(v.locked?'查看版本':'揭晓版本')+icon('eye'));
   go.onclick=()=>{
-    if(v.shown){if(last)showStats();else openIndex(current.index+1<current.rows.length?current.index+1:current.rows.findIndex(x=>!x.locked))}
+    if(batchPending()){
+      if(!v.pick)return;
+      const next=nextMissing();
+      if(next<0)confirmBatch();else openIndex(next);
+    }
+    else if(v.shown){if(last)showStats();else openIndex(current.index+1<current.rows.length?current.index+1:current.rows.findIndex(x=>!x.locked))}
     else if(v.pick){v.locked=true;v.shown=true;paint();gotoVote();$('live').textContent=$('voteArea').innerText}
   };
   syncPicks();
@@ -1044,7 +1116,12 @@ function markAnswers(){
 function syncPicks(){
   markAnswers();
   all('.choice').forEach(x=>x.setAttribute('aria-pressed',String(!!(Number(x.dataset.bit)&group.pick))));
-  $('reveal').disabled=!group.pick
+  $('reveal').disabled=!group.pick;
+  if(batchPending()){
+    const allPicked=nextMissing()<0;
+    $('batchHint').textContent=(ui.mode?'单选':'可多选')+' · 已选 '+picked()+' / '+current.rows.length+' 组 · 提交前可改';
+    $('reveal').innerHTML=allPicked?'整轮揭晓'+icon('eye'):'去下一组'+icon('arrow');
+  }
 }
 function gotoVote(){
   const action=$('voteArea').querySelector('button');
@@ -1065,6 +1142,12 @@ $('jump').onclick=()=>{
 $('prev').onclick=()=>openIndex(current.index-1);$('next').onclick=()=>openIndex(current.index+1);
 turnButtons.forEach((b,i)=>b.onclick=()=>setTurn(i));
 function showStats(){
+ if(batchPending()){
+   const next=nextMissing();
+   panel('本轮进度','<p class="large">'+picked()+' <small>/ '+current.rows.length+' 组已选</small></p><p class="hint">本栏全部提交后才能看版本和统计。提交前可回到任意一组改选。</p><button id="again" class="primary">'+(next<0?'整轮揭晓':'继续盲测')+icon('arrow')+'</button>');
+   $('again').onclick=()=>{hideDialog();if(next<0)confirmBatch();else openIndex(next)};
+   return;
+ }
  const m=ui.mode,counts=[0,0,0,0],len=locked();
  for(const r of current.rows){
    if(!r.locked)continue;
@@ -1078,16 +1161,27 @@ function showStats(){
 $('stats').onclick=showStats;
 function setSize(){document.body.dataset.size=ui.size}
 $('prefs').onclick=()=>{
- const pending=state.some(s=>s.rows.some(v=>v.pick));
- panel('阅读设置','<p class="prefname">正文字号</p><div class="sizes">'+['标准','大字','特大'].map((s,i)=>'<button data-sizepick="'+(i+1)+'" aria-pressed="'+(i+1===ui.size)+'">'+s+'</button>').join('')+'</div>'+(ui.mode===2?'':'<label><input type="checkbox" id="raw" '+(ui.raw?'checked':'')+'>显示原文格式标记</label><label><input type="checkbox" id="original" '+(pending?'disabled ':'')+(ui.orig?'checked':'')+'>沿用旧版的回答顺序</label><p class="hint">默认均衡分配各版本的位置，同组内顺序固定。任意一组开始选答后，顺序不再切换。</p>')+'<button class="primary" id="ready">完成</button>');
+ const pending=hasPicks()||ui.batch;
+ const orderHint=ui.batch?'整轮揭晓时固定使用均衡排列。':'各版本默认均衡排列。有选票时不能切换顺序或揭晓方式。';
+ panel('阅读设置','<p class="prefname">正文字号</p><div class="sizes">'+['标准','大字','特大'].map((s,i)=>'<button data-sizepick="'+(i+1)+'" aria-pressed="'+(i+1===ui.size)+'">'+s+'</button>').join('')+'</div>'+(ui.mode===2?'':'<label><input type="checkbox" id="raw" '+(ui.raw?'checked':'')+'>显示原文格式标记</label><label><input type="checkbox" id="original" '+(pending?'disabled ':'')+(ui.orig?'checked':'')+'>沿用旧版的回答顺序</label><p class="hint">'+orderHint+'</p>')+'<button class="primary" id="ready">完成</button>');
  all('[data-sizepick]').forEach(b=>b.onclick=()=>{ui.size=+b.dataset.sizepick;setSize();all('[data-sizepick]').forEach(c=>c.setAttribute('aria-pressed',String(c===b)))});
  if($('raw'))$('raw').onchange=e=>{ui.raw=e.target.checked;paint()};
  if($('original'))$('original').onchange=e=>{if(!pending){ui.orig=e.target.checked;orderDecks();paint()}};
  $('ready').onclick=hideDialog
 };
+function showPendingReport(){
+ const active=batchPending()?ui.mode:pendingDeck();
+ const title=modeButtons[active].textContent;
+ panel('两栏揭晓后再看报告','<p class="hint">报告会透露两栏的答案。先完成「'+title+'」，已选的票都还在。</p><button id="stay" class="primary">继续'+title+'</button>');
+ $('stay').onclick=()=>{
+   hideDialog();mode(active);
+   const idx=nextMissing();
+   if(idx>=0)openIndex(idx);else confirmBatch();
+ };
+}
 modeButtons.forEach((b,i)=>b.onclick=()=>{
  if(i===ui.mode)return;
- if(i===2&&!ui.seenReport&&state.some(s=>s.rows.some(v=>!v.locked))){
+ if(i===2&&!ui.batch&&!ui.seenReport&&pendingDeck()>=0){
   panel('报告含有题目和评审结果','<p class="hint">先看报告可能影响你的判断。已选的答案会留在本页。</p><div class="switch"><button id="stay" class="outline">继续盲测</button><button id="cont" class="primary">查看报告</button></div>');
   $('cont').onclick=()=>{hideDialog();mode(2)};$('stay').onclick=hideDialog;
  }else mode(i)
